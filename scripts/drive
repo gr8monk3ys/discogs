@@ -57,14 +57,15 @@ class Env:
         )
 
 
-def expect(env: Env, args: list[str], code: int, text: str, stdin: str = "") -> None:
+def expect(env: Env, args: list[str], code: int, *texts: str, stdin: str = "") -> None:
     result = env.run(*args, stdin=stdin)
     out = result.stdout + result.stderr
     cmd = "discogs " + " ".join(args)
     if result.returncode != code:
         raise Broken(f"`{cmd}` exited {result.returncode}, expected {code}: {out.strip()[-300:]}")
-    if text not in out:
-        raise Broken(f"`{cmd}` output lacks {text!r}: {out.strip()[-300:]}")
+    for text in texts:
+        if text not in out:
+            raise Broken(f"`{cmd}` output lacks {text!r}: {out.strip()[-300:]}")
 
 
 def login(env: Env) -> None:
@@ -94,7 +95,7 @@ def stats(env: Env) -> None:
 
 def recommended(env: Env, args: list[str], text: str) -> None:
     login(env)
-    expect(env, ["recommend", *args], 0, text)
+    expect(env, ["recommend", *args], 0, text, "run_id: ")
     if not list((env.home / ".discogs" / "digests").glob("*-recommendations.md")):
         raise Broken("no digest file was written")
 
@@ -195,15 +196,22 @@ def drive(name: str) -> str:
     return "ok"
 
 
+def sync_project() -> None:
+    """Install with the caller's network, which the driven commands do not get."""
+    subprocess.run(["uv", "sync", "--locked", "--quiet"], cwd=ROOT, check=True)
+
+
 def main(argv: list[str]) -> int:
     if argv == ["--list"]:
         print("\n".join(FEATURES))
         return 0
     if argv == ["--all"]:
+        sync_project()
         results = [drive(name) for name in FEATURES]
         print(f"{results.count('ok')} ok, {results.count('skip')} skipped, {results.count('fail')} failed")
         return 1 if "fail" in results else 0
     if len(argv) == 1 and argv[0] in FEATURES:
+        sync_project()
         return {"ok": 0, "fail": 1, "skip": 2}[drive(argv[0])]
     print(f"usage: scripts/drive <feature>|--all|--list\nfeatures: {', '.join(FEATURES)}", file=sys.stderr)
     return 1
