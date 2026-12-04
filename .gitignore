@@ -13,3 +13,4 @@ mypy_check/
 dist/
 build/
 ~/.discogs/
+CLAUDE.local.md
