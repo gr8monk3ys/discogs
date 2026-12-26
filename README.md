@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/gr8monk3ys/discogs/actions/workflows/ci.yml/badge.svg)](https://github.com/gr8monk3ys/discogs/actions/workflows/ci.yml)
 
-A Python library + CLI for the Discogs API. Phase 1 ships collection/wantlist sync into a local cache. Recommendation features (Phase 2+) follow.
+A CLI for the Discogs API: sync your collection and wantlist into a local cache, export them for other tools, and get release recommendations from them.
 
 ## Install
 
@@ -25,16 +25,20 @@ discogs auth set
 #   Discogs personal access token: ********
 #   Discogs username: lorenzo
 
-# 2. Sync collection + wantlist into ~/.discogs/cache.db (~1 minute on first run)
+# 2. Sync collection + wantlist into ~/.discogs/cache.db. The first run makes one
+#    API call per release, about one a second; later runs fetch only new releases.
 discogs sync
 
 # 3. Check status
 discogs status
+
+# 4. Write ~/.music/discogs.json for other tools to read
+discogs export
 ```
 
 Get a personal access token at <https://www.discogs.com/settings/developers>.
 
-## Recommendations (Phase 2)
+## Recommendations
 
 After your first sync:
 
@@ -43,14 +47,14 @@ discogs recommend
 # Wrote digest: ~/.discogs/digests/2026-05-08-183045-recommendations.md
 ```
 
-Open the digest to review the top picks. Each pick lists the seed artist that surfaced it, the label, format, community stats, and styles. Phase 2 picks are scored on 8 sub-scores in `[0, 0.85]` — the missing 0.15 is `influence_chain_score`, populated in Phase 3.
+Open the digest to review the top picks. Each pick lists the seed artist that surfaced it, the label, format, community stats, and styles. Picks are scored on nine sub-scores; without influence expansion (below) the influence one is 0, so scores run `[0, 0.85]`.
 
 With an Anthropic API key configured, two extra stages run by default:
 
 - **Stage 1.5 — Influence expansion**: For your top 20 seed artists, Claude lists 5–10 artists who influenced them. We resolve each name to a Discogs ID via search and add the resolved set to the seed pool with a decayed weight. Cached for 90 days per artist.
 - **Stage 4 — Editorial notes**: For the top 50 candidates, Claude writes 2–3 sentence notes explaining why each release matters (with a confidence tag). High-confidence notes get a small score boost; low-confidence ones get a small penalty.
 
-Disable either with `--no-influences` / `--no-enrich`. Total Phase 3 score range: `[0, 1]`.
+Disable either with `--no-influences` / `--no-enrich`. With both on, scores run `[0, 1]`.
 
 ## Config
 
@@ -60,6 +64,7 @@ Disable either with `--no-influences` / `--no-enrich`. Total Phase 3 score range
 [discogs]
 token = "..."
 username = "lorenzo"
+daily_api_budget = 1500         # optional, the default
 
 [anthropic]
 api_key = "sk-..."
@@ -71,18 +76,22 @@ enrich_model = "claude-haiku-4-5-20251001"
 
 [cache]
 path = "~/.discogs/cache.db"   # optional override
+
+[spotify]                       # optional, `discogs sync-spotify` thresholds
+wantlist_min_affinity = 0.6
+wantlist_min_liked = 4
 ```
 
-Env overrides: `DISCOGS_TOKEN`, `ANTHROPIC_API_KEY`.
+Only `[discogs] token` and `username` are required. `discogs auth set` writes those two and keeps the rest. Env overrides: `DISCOGS_TOKEN`, `ANTHROPIC_API_KEY`.
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `discogs auth set` | Save token to `~/.discogs/config.toml` (chmod 600) |
-| `discogs sync [--scope collection\|wantlist\|both] [--force]` | Sync into local cache. 24h TTL by default. |
+| `discogs sync [--scope collection\|wantlist\|both] [--force]` | Sync into local cache, with the details of any release not cached yet. 24h TTL by default. |
 | `discogs status` | Show username, cache size, last sync, API budget |
-| `discogs recommend [--max-recs 25] [--budget 800] [--scope ...] [--no-influences] [--no-enrich]` | Generate top-N picks; writes a markdown digest under `~/.discogs/digests/`. With Claude influence expansion + editorial notes when an Anthropic key is configured. Dry-run by default; pass `--apply` to also push to your wantlist. |
+| `discogs recommend [--max-recs 25] [--budget 800] [--scope collection\|wantlist\|both\|spotify\|all] [--no-influences] [--no-enrich] [--allow-rerecommend]` | Generate top-N picks; writes a markdown digest under `~/.discogs/digests/`. With Claude influence expansion + editorial notes when an Anthropic key is configured. Dry-run by default; pass `--apply` to also push to your wantlist. |
 | `discogs recommend --apply [--yes]` | Generate picks AND push to wantlist. First-ever apply requires interactive confirm; `--yes` bypasses for scripts. |
 | `discogs apply <run-display-id> [--yes]` | Apply a previously-generated run's picks to your wantlist. |
 | `discogs undo-last-batch [--yes]` | Remove the most recently applied batch from your wantlist. |
@@ -90,6 +99,7 @@ Env overrides: `DISCOGS_TOKEN`, `ANTHROPIC_API_KEY`.
 | `discogs explain <release-id>` | Show the sub-score breakdown for a recommended release, plus which runs surfaced it. |
 | `discogs diff <run-A> <run-B>` | Compare two runs' picks: added, dropped, and rescored releases (by display id). |
 | `discogs stats [--scope ...] [--top 10]` | Era / style / label distribution of your library (reads the cache, no API calls). |
+| `discogs import-spotify [--file F] [--limit 200] [--refresh]` | Resolve the artists in your Spotify library to Discogs ones, so `recommend --scope spotify` or `--scope all` can seed from them. |
 | `discogs sync-spotify [--limit 50] [--apply [--yes]]` | Plan wantlist changes from the Spotify library: favourites to add, owned records to prune. Dry-run by default; writes a digest and a run so `apply <id>` / `undo <id>` work. |
 | `discogs export [--out PATH]` | Write the cached collection and wantlist to `$MUSIC_DIR/discogs.json` (default `~/.music/`) for other tools to read. No API calls. |
 | `discogs eval [--holdout 18] [--k 50] [--seed 42] [--offline]` | Measure recommendation quality: hide part of your wantlist, recommend over the rest, report recall@k + MRR. |
@@ -105,8 +115,8 @@ title; anything matching zero or several masters is listed as unresolved and
 never guessed. Wantlist entries whose master is now in the collection are
 proposed for pruning. Every run is dry by default: read the digest under
 `~/.discogs/digests/`, then `discogs apply <id>` for the additions or re-run
-with `--apply` to also remove the prunes. Run `discogs sync --force` first so
-the cache carries each release's artists.
+with `--apply` to also remove the prunes. Run `discogs sync` first so
+the collection it compares against is current.
 
 ## Evaluating recommendation quality
 
@@ -144,7 +154,7 @@ To add a runtime dep: `uv add <pkg>`. To add a dev-only dep: `uv add --group dev
 
 See `docs/superpowers/specs/` for the full design and `docs/superpowers/plans/` for the implementation plan.
 
-## Apply / Undo (Phase 4)
+## Apply / Undo
 
 The full review-then-commit flow:
 
@@ -157,4 +167,4 @@ Or the one-shot variant:
 
     discogs recommend --apply --yes
 
-Picks are tracked in `recommendation_history`; the same release is never re-recommended across runs (unless you pass `--allow-rerecommend`, planned for a later phase).
+Picks are tracked in `recommendation_history`; the same release is never re-recommended across runs (unless you pass `--allow-rerecommend`).

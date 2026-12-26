@@ -9,9 +9,9 @@ Run a row with `scripts/drive <feature>` (names from `scripts/drive --list`) or 
 
 | Feature | Where | How to reach it | How to check it works |
 |---|---|---|---|
-| Save my Discogs login | `src/discogs/cli/commands/auth.py` | `discogs auth set` (prompts for token and username) | Prints `Saved config to ~/.discogs/config.toml`; the file exists with mode 600 |
+| Save my Discogs login | `src/discogs/cli/commands/auth.py` | `discogs auth set` (prompts for token and username) | Prints `Saved config to ~/.discogs/config.toml`; the file exists with mode 600 and keeps any other settings it had |
 | See config, cache and today's API budget | `commands/status.py` | `discogs status` | Table shows username, cache path, last syncs ("never" on a fresh cache), `0 / 1500` calls |
-| Pull my collection and wantlist into the local cache | `commands/sync_cmd.py` | `discogs sync [--scope collection\|wantlist\|both] [--force]` | Needs a real token and network. `discogs status` then shows a last-sync time |
+| Pull my collection and wantlist into the local cache | `commands/sync_cmd.py` | `discogs sync [--scope collection\|wantlist\|both] [--force]` | Needs a real token and network. `discogs status` then shows a last-sync time, and `discogs export` has every release |
 | See the eras, styles and labels in my library | `commands/stats_cmd.py` | `discogs stats [--scope ...] [--top N]` | Empty cache prints "No releases in both. Run `discogs sync` first."; after a sync, three distributions print |
 | Get recommendations as a markdown digest | `commands/recommend.py` | `discogs recommend [--max-recs N] [--scope ...] [--no-influences] [--no-enrich] [--allow-rerecommend]` | Prints `Wrote digest: ~/.discogs/digests/<run_id>-recommendations.md` and a `run_id` line; the file exists |
 | Push recommendations to my wantlist as I recommend | `commands/recommend.py` | `discogs recommend --apply [--yes]` | Digest is written, then picks appear on the Discogs wantlist (needs token) |
