@@ -32,8 +32,7 @@ def stats_cmd(scope: str, top: int) -> None:
         )
         if cached == 0:
             click.echo(
-                "No release detail cached yet — run `discogs recommend` once to "
-                "populate it (stats read the same cache)."
+                "No release detail cached yet — run `discogs sync` to fetch it."
             )
             return
 

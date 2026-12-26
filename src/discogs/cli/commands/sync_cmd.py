@@ -41,3 +41,13 @@ def sync_cmd(scope: str, force: bool) -> None:
         parts.append(f"wantlist: {result.wantlist_synced} items")
 
     click.echo(" / ".join(parts))
+
+    missing = syncer.missing_details(scope=scope)  # type: ignore[arg-type]
+    if missing:
+        click.echo(f"Fetching details for {len(missing)} release(s), about one a second...")
+        left = syncer.fetch_details(missing)
+        if left:
+            click.echo(
+                f"{left} still missing: today's API budget is used up. "
+                "Run `discogs sync` again tomorrow."
+            )

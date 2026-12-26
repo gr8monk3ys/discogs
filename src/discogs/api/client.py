@@ -1,6 +1,7 @@
 """Wrapper around python3-discogs-client with budget tracking and User-Agent injection."""
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -12,6 +13,15 @@ from discogs.config import Config
 
 class BudgetExceeded(RuntimeError):
     """Raised when the daily API call budget is exhausted."""
+
+
+def error_text(error: Exception) -> str:
+    """`str(error)` without the token.
+
+    python3-discogs-client sends the token in the query string, so a network
+    error quotes it. Use this wherever an API error is shown or stored.
+    """
+    return re.sub(r"([?&]token=)[^&\s]+", r"\1***", str(error))
 
 
 class DiscogsClient:

@@ -64,7 +64,7 @@ def test_budget_exceeded_raises(cfg: Config, store: CacheStore) -> None:
     client.complete(system="sys", user="a")
     client.complete(system="sys", user="b")
     client.complete(system="sys", user="c")
-    with pytest.raises(LLMBudgetExceeded):
+    with pytest.raises(LLMBudgetExceeded, match=r"\[llm\] daily_budget"):
         client.complete(system="sys", user="d")
 
 

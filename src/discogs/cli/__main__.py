@@ -1,8 +1,13 @@
 """`discogs` CLI root."""
 from __future__ import annotations
 
-import click
+from typing import Any
 
+import click
+from discogs_client.exceptions import DiscogsAPIError, HTTPError
+from requests import RequestException
+
+from discogs.api.client import BudgetExceeded, error_text
 from discogs.cli.commands.apply_cmd import apply_cmd
 from discogs.cli.commands.auth import auth_group
 from discogs.cli.commands.diff_cmd import diff_cmd
@@ -16,9 +21,30 @@ from discogs.cli.commands.status import status_cmd
 from discogs.cli.commands.sync_cmd import sync_cmd
 from discogs.cli.commands.sync_spotify_cmd import sync_spotify_cmd
 from discogs.cli.commands.undo_cmd import undo_cmd, undo_last_batch_cmd
+from discogs.config import ConfigError
 
 
-@click.group()
+class _Cli(click.Group):
+    """Turns the failures a user can act on into one line for every command."""
+
+    def invoke(self, ctx: click.Context) -> Any:
+        try:
+            return super().invoke(ctx)
+        except (ConfigError, BudgetExceeded) as e:
+            raise click.ClickException(str(e)) from e
+        except RequestException as e:
+            raise click.ClickException(
+                f"Could not reach Discogs ({type(e).__name__}). "
+                "Check your connection and try again."
+            ) from e
+        except DiscogsAPIError as e:
+            hint = ""
+            if isinstance(e, HTTPError) and e.status_code == 401:
+                hint = " Run `discogs auth set` with a current token."
+            raise click.ClickException(f"Discogs said no: {error_text(e)}{hint}") from e
+
+
+@click.group(cls=_Cli)
 @click.version_option(package_name="discogs")
 def cli() -> None:
     """Discogs collection sync and recommendation framework."""

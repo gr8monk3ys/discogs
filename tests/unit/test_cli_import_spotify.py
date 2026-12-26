@@ -64,6 +64,7 @@ def test_import_reports_what_it_resolved(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "1 newly resolved" in result.output
     assert "1 of 1 imported artists" in result.output
+    assert "discogs recommend --scope all" in result.output
 
 
 def test_a_missing_file_is_a_clean_error_not_a_traceback(tmp_path: Path) -> None:

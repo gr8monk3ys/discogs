@@ -39,6 +39,6 @@ def export_cmd(out_path: Path | None) -> None:
     skipped = total_items - exported
     if skipped > 0:
         click.echo(
-            f"{skipped} item(s) skipped: release not cached — run discogs sync --force",
+            f"{skipped} item(s) skipped: release not cached — run discogs sync",
             err=True,
         )

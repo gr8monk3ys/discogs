@@ -68,4 +68,4 @@ def import_spotify_cmd(file_path: Path | None, limit: int, refresh: bool) -> Non
     pending = total - resolved_total - result.unresolved
     if pending > 0:
         click.echo(f"{pending} still to resolve — re-run to continue.")
-    click.echo("Seed recommendations from them with: discogs recommend --mode all")
+    click.echo("Seed recommendations from them with: discogs recommend --scope all")
