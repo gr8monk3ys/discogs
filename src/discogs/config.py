@@ -25,6 +25,18 @@ def _default_digests_dir() -> Path:
     return Path.home() / ".discogs" / "digests"
 
 
+class ConfigError(Exception):
+    """The config file is missing or unusable; the message says what to do."""
+
+
+class ConfigNotFound(ConfigError, FileNotFoundError):
+    pass
+
+
+class ConfigInvalid(ConfigError, ValueError):
+    pass
+
+
 @dataclass
 class Config:
     discogs_token: str = field(repr=False)
@@ -61,22 +73,25 @@ def load_config(path: Path | None = None) -> Config:
     if path is None:
         path = _default_config_path()
     if not path.exists():
-        raise FileNotFoundError(
+        raise ConfigNotFound(
             f"No config at {path}. Run `discogs auth set` to create one."
         )
 
-    with path.open("rb") as f:
-        data = tomllib.load(f)
+    try:
+        with path.open("rb") as f:
+            data = tomllib.load(f)
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigInvalid(f"Cannot read the config at {path}: {e}") from e
 
     discogs = data.get("discogs", {})
     token = os.environ.get("DISCOGS_TOKEN") or discogs.get("token")
     if not token:
-        raise ValueError(
+        raise ConfigInvalid(
             "Missing Discogs token. Set DISCOGS_TOKEN env or `[discogs] token = ...` in config."
         )
     username = discogs.get("username")
     if not username:
-        raise ValueError("Missing `[discogs] username` in config.")
+        raise ConfigInvalid("Missing `[discogs] username` in config.")
 
     anthropic_key = os.environ.get("ANTHROPIC_API_KEY") or data.get("anthropic", {}).get("api_key")
 
@@ -97,6 +112,7 @@ def load_config(path: Path | None = None) -> Config:
         discogs_username=username,
         anthropic_api_key=anthropic_key,
         cache_path=cache_path,
+        daily_api_budget=int(discogs.get("daily_api_budget", 1500)),
         daily_llm_budget=daily_llm_budget,
         influences_model=influences_model,
         enrich_model=enrich_model,

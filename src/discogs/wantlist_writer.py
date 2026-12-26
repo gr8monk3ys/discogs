@@ -6,7 +6,7 @@ from typing import Literal
 
 from discogs_client.exceptions import HTTPError
 
-from discogs.api.client import BudgetExceeded, DiscogsClient
+from discogs.api.client import BudgetExceeded, DiscogsClient, error_text
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ def push_to_wantlist(
     except BudgetExceeded:
         raise
     except Exception as e:  # noqa: BLE001 — convert any failure to structured result
-        return PushResult(release_id=release_id, ok=False, error=str(e))
+        return PushResult(release_id=release_id, ok=False, error=error_text(e))
 
 
 RemoveStatus = Literal["removed", "skipped", "error"]
@@ -59,7 +59,7 @@ def remove_from_wantlist(
         raise
     except HTTPError as e:
         if e.status_code == 404:
-            return RemoveResult(release_id=release_id, status="skipped", error=str(e))
-        return RemoveResult(release_id=release_id, status="error", error=str(e))
+            return RemoveResult(release_id=release_id, status="skipped", error=error_text(e))
+        return RemoveResult(release_id=release_id, status="error", error=error_text(e))
     except Exception as e:  # noqa: BLE001 — convert any unexpected failure to structured result
-        return RemoveResult(release_id=release_id, status="error", error=str(e))
+        return RemoveResult(release_id=release_id, status="error", error=error_text(e))
