@@ -75,3 +75,9 @@ def test_load_config_llm_overrides(tmp_path: Path) -> None:
     assert cfg.daily_llm_budget == 250
     assert cfg.influences_model == "claude-sonnet-4-6"
     assert cfg.enrich_model == "claude-opus-4-7"
+
+
+def test_api_budget_can_be_raised_where_the_error_says(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('[discogs]\ntoken = "abc"\nusername = "u"\ndaily_api_budget = 3000\n')
+    assert load_config(config_path).daily_api_budget == 3000

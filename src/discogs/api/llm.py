@@ -47,7 +47,7 @@ class LLMClient:
         if self._store.llm_calls_today() >= self._config.daily_llm_budget:
             raise LLMBudgetExceeded(
                 f"Daily LLM call budget of {self._config.daily_llm_budget} exceeded. "
-                "Wait until tomorrow or raise daily_llm_budget in config."
+                "Wait until tomorrow or raise [llm] daily_budget in config."
             )
 
         msg = self._upstream.messages.create(

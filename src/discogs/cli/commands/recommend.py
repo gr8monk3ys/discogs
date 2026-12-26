@@ -88,7 +88,7 @@ def recommend_cmd(
         except LLMBudgetExceeded as e:
             raise click.ClickException(
                 f"Daily LLM call budget exhausted ({e}). "
-                f"Re-run tomorrow, or raise daily_llm_budget in ~/.discogs/config.toml. "
+                f"Re-run tomorrow, or raise [llm] daily_budget in ~/.discogs/config.toml. "
                 f"You can also pass --no-influences --no-enrich to skip LLM stages entirely."
             ) from e
 
